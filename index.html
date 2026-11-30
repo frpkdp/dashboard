@@ -1,0 +1,2168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CPI Price Stability & Change Tracker</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Subtle scrollbar styling for tables */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Header & Connection Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand & Status -->
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">CPI Price Stability &amp; Change Tracker</h1>
+              <span id="sourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                Demo Mode
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <span>Last synced: <strong id="lastSyncedText" class="font-medium text-slate-700">—</strong></span>
+              <span id="activeEndpointHint" class="hidden sm:inline text-slate-400"></span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnOpenSettings" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition shadow-sm">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            Connect / Settings
+          </button>
+
+          <button id="btnRefreshSnapshot" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg id="iconRefresh" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Refresh
+          </button>
+
+          <button id="btnSyncLive" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg id="iconSync" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+            </svg>
+            <span id="btnSyncText">Sync All Sheets Live</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex-1 space-y-5">
+
+    <!-- Demo Mode Banner -->
+    <div id="demoBanner" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-2.5">
+        <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5 sm:mt-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <div class="text-xs sm:text-sm text-amber-900">
+          <strong class="font-semibold">Demo Mode Active:</strong> Showing sample CPI data for 3 offices (SRO Ananthapur, RO Kadapa, SRO Kurnool) across Sep–Nov 26. Connect your Google Apps Script Web App URL to analyze your live 11 spreadsheets.
+        </div>
+      </div>
+      <button id="btnBannerConnect" type="button" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition self-start sm:self-center">
+        Connect Live URL
+      </button>
+    </div>
+
+    <!-- Sync Errors Banner (dismissible) -->
+    <div id="errorBanner" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <div>
+            <h3 class="text-sm font-semibold text-rose-900">Some Office Spreadsheets Failed to Sync</h3>
+            <ul id="errorList" class="mt-1.5 text-xs text-rose-800 space-y-1 list-disc list-inside"></ul>
+          </div>
+        </div>
+        <button id="btnDismissErrors" type="button" class="text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-100 transition" aria-label="Dismiss warnings">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Global KPI Summary Cards -->
+    <section aria-label="Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <!-- KPI 1: Offices & Markets -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Coverage</div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpiOffices" class="text-2xl font-bold text-slate-900">—</span>
+          <span class="text-xs font-medium text-slate-500">offices</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-500">
+          <span id="kpiMarkets" class="font-semibold text-indigo-600">—</span> markets / towns
+        </div>
+      </div>
+
+      <!-- KPI 2: Total Item Quotes -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Quotes Analyzed</div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpiTotalItems" class="text-2xl font-bold text-slate-900">—</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-500">
+          <span id="kpiUniqueCodes" class="font-semibold text-slate-700">—</span> unique item codes
+        </div>
+      </div>
+
+      <!-- KPI 3: Overall Unchanged Rate -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Unchanged Rate</div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpiUnchangedRate" class="text-2xl font-bold text-amber-600">—</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-500">
+          <span id="kpiUnchangedCount" class="font-semibold text-slate-700">—</span> flat in latest 2 mos
+        </div>
+      </div>
+
+      <!-- KPI 4: High-Streak Items -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">High-Streak Flat</div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpiHighStreak" class="text-2xl font-bold text-rose-600">—</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-500">
+          <span id="kpiHighStreakLabel">3+ consecutive mos</span>
+        </div>
+      </div>
+
+      <!-- KPI 5: Changed & Missing -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Changed / Missing</div>
+        <div class="mt-1.5 flex items-center gap-3 text-sm font-semibold">
+          <span class="inline-flex items-center text-rose-600" title="Increased">
+            &#9650; <span id="kpiIncreased" class="ml-0.5">—</span>
+          </span>
+          <span class="inline-flex items-center text-emerald-600" title="Decreased">
+            &#9660; <span id="kpiDecreased" class="ml-0.5">—</span>
+          </span>
+        </div>
+        <div class="mt-1 text-xs text-slate-500">
+          <span id="kpiMissing" class="font-semibold text-slate-600">—</span> missing / not quoted
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="border-b border-slate-200 px-3 sm:px-5 pt-2 flex flex-wrap gap-1 sm:gap-2 bg-slate-50/70" role="tablist">
+        <button data-tab="overview" role="tab" aria-selected="true" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-indigo-600 text-indigo-700 bg-white transition">
+          1. Market Stagnation Overview
+        </button>
+        <button data-tab="explorer" role="tab" aria-selected="false" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 transition">
+          2. Price Explorer &amp; Streaks
+        </button>
+        <button data-tab="compare" role="tab" aria-selected="false" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 transition">
+          3. Cross-Market Item Comparison
+        </button>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: MARKET STAGNATION OVERVIEW                         -->
+      <!-- ========================================================= -->
+      <div id="tab-overview" class="tab-panel p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div class="flex flex-wrap items-end gap-3">
+            <div>
+              <label for="ovOfficeFilter" class="block text-xs font-medium text-slate-600 mb-1">Office</label>
+              <select id="ovOfficeFilter" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 min-w-[170px]">
+                <option value="">All Offices</option>
+              </select>
+            </div>
+            <div>
+              <label for="ovSectorFilter" class="block text-xs font-medium text-slate-600 mb-1">Sector</label>
+              <select id="ovSectorFilter" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 min-w-[130px]">
+                <option value="">All Sectors</option>
+              </select>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500">
+            Click any market row to inspect its items in <strong>Price Explorer</strong>.
+          </p>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+            <thead class="bg-slate-50 sticky top-0 z-10">
+              <tr>
+                <th data-ov-sort="officeName" class="ov-sort cursor-pointer select-none px-4 py-3 text-left font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Office</th>
+                <th data-ov-sort="sector" class="ov-sort cursor-pointer select-none px-3 py-3 text-left font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Sector</th>
+                <th data-ov-sort="marketName" class="ov-sort cursor-pointer select-none px-4 py-3 text-left font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Market / Town</th>
+                <th class="px-3 py-3 text-left font-semibold text-slate-600 whitespace-nowrap">Months Compared</th>
+                <th data-ov-sort="totalItems" class="ov-sort cursor-pointer select-none px-3 py-3 text-right font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Items</th>
+                <th data-ov-sort="unchanged" class="ov-sort cursor-pointer select-none px-3 py-3 text-right font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Unchanged</th>
+                <th data-ov-sort="unchangedPct" class="ov-sort cursor-pointer select-none px-4 py-3 text-left font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap min-w-[175px]">Unchanged % &#9662;</th>
+                <th data-ov-sort="increased" class="ov-sort cursor-pointer select-none px-3 py-3 text-right font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Increased</th>
+                <th data-ov-sort="decreased" class="ov-sort cursor-pointer select-none px-3 py-3 text-right font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Decreased</th>
+                <th data-ov-sort="missing" class="ov-sort cursor-pointer select-none px-3 py-3 text-right font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Missing</th>
+              </tr>
+            </thead>
+            <tbody id="overviewTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: PRICE EXPLORER & STREAKS                           -->
+      <!-- ========================================================= -->
+      <div id="tab-explorer" class="tab-panel hidden p-4 sm:p-5 space-y-4">
+        <!-- Filter Controls Grid -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <!-- Office -->
+            <div>
+              <label for="exOfficeFilter" class="block text-xs font-medium text-slate-600 mb-1">Office</label>
+              <select id="exOfficeFilter" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none">
+                <option value="">All Offices</option>
+              </select>
+            </div>
+            <!-- Sector -->
+            <div>
+              <label for="exSectorFilter" class="block text-xs font-medium text-slate-600 mb-1">Sector</label>
+              <select id="exSectorFilter" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none">
+                <option value="">All Sectors</option>
+              </select>
+            </div>
+            <!-- Market (cascades from Office) -->
+            <div>
+              <label for="exMarketFilter" class="block text-xs font-medium text-slate-600 mb-1">Market / Town</label>
+              <select id="exMarketFilter" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none">
+                <option value="">All Markets</option>
+              </select>
+            </div>
+            <!-- Status -->
+            <div>
+              <label for="exStatusFilter" class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+              <select id="exStatusFilter" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none">
+                <option value="">All Statuses</option>
+                <option value="Unchanged">Unchanged</option>
+                <option value="Increased">Increased</option>
+                <option value="Decreased">Decreased</option>
+                <option value="Missing">Missing</option>
+              </select>
+            </div>
+            <!-- Min Streak -->
+            <div>
+              <label for="exStreakFilter" class="block text-xs font-medium text-slate-600 mb-1">Min Flat Streak</label>
+              <select id="exStreakFilter" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none">
+                <option value="0">Any</option>
+                <option value="2">2+ months flat</option>
+                <option value="3">3+ months flat</option>
+                <option value="4">4+ months flat</option>
+                <option value="6">6+ months flat</option>
+              </select>
+            </div>
+            <!-- Month Comparison Mode -->
+            <div>
+              <label for="exMonthMode" class="block text-xs font-medium text-slate-600 mb-1">Compare Months</label>
+              <select id="exMonthMode" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none">
+                <option value="latest">Latest 2 Months</option>
+                <option value="custom">Custom Months...</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Second Row: Custom Month Pickers + Search + Actions -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+              <!-- Custom Month A / B (hidden unless custom selected) -->
+              <div id="customMonthPickers" class="hidden flex items-center gap-2">
+                <select id="exMonthA" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none"></select>
+                <span class="text-xs font-medium text-slate-500">vs</span>
+                <select id="exMonthB" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none"></select>
+              </div>
+
+              <!-- Instant Search -->
+              <div class="relative flex-1 min-w-[220px] max-w-md">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input id="exSearchInput" type="text" placeholder="Search item code or item name..." class="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+              </div>
+
+              <button id="btnResetExplorer" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 transition">
+                Reset Filters
+              </button>
+            </div>
+
+            <div class="flex items-center gap-3 justify-between md:justify-end">
+              <span id="exMatchCount" class="text-xs font-medium text-slate-600 whitespace-nowrap">0 rows</span>
+              <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Export Filtered CSV
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Paginated Explorer Table -->
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[620px]">
+          <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+            <thead class="bg-slate-50 sticky top-0 z-10 shadow-sm">
+              <tr>
+                <th class="px-3 py-3 text-left font-semibold text-slate-600 whitespace-nowrap">Office / Market</th>
+                <th class="px-3 py-3 text-left font-semibold text-slate-600 whitespace-nowrap">Item Code</th>
+                <th class="px-3 py-3 text-left font-semibold text-slate-600 whitespace-nowrap">Item Name</th>
+                <th id="thMonthA" class="px-3 py-3 text-right font-semibold text-slate-600 whitespace-nowrap">Prev Month</th>
+                <th id="thMonthB" class="px-3 py-3 text-right font-semibold text-slate-600 whitespace-nowrap">Curr Month</th>
+                <th class="px-3 py-3 text-right font-semibold text-slate-600 whitespace-nowrap">Change</th>
+                <th class="px-3 py-3 text-center font-semibold text-slate-600 whitespace-nowrap">Status</th>
+                <th class="px-3 py-3 text-center font-semibold text-slate-600 whitespace-nowrap">Streak</th>
+                <th class="px-3 py-3 text-left font-semibold text-slate-600 whitespace-nowrap">Price History</th>
+              </tr>
+            </thead>
+            <tbody id="explorerTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Controls -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+          <div id="exPageInfo" class="text-xs text-slate-600">Showing 0–0 of 0</div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnPrevPage" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">
+              &larr; Prev
+            </button>
+            <span id="exPageIndicator" class="px-3 py-1.5 text-xs font-semibold text-slate-700">Page 1 / 1</span>
+            <button id="btnNextPage" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">
+              Next &rarr;
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: CROSS-MARKET ITEM COMPARISON                       -->
+      <!-- ========================================================= -->
+      <div id="tab-compare" class="tab-panel hidden p-4 sm:p-5 space-y-5">
+        <!-- Searchable Item Selector -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div class="md:col-span-2 relative">
+              <label for="cmpItemSearch" class="block text-xs font-semibold text-slate-700 mb-1">
+                Search &amp; Select Item (by Item Code or Item Name)
+              </label>
+              <input id="cmpItemSearch" type="text" autocomplete="off" placeholder="Type e.g. apple, air conditioner, or 1.1.06.1.1.02.1..." class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+              <!-- Searchable Dropdown Results -->
+              <div id="cmpItemDropdown" class="hidden absolute left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-20 divide-y divide-slate-100"></div>
+            </div>
+            <div>
+              <label for="cmpQuickSelect" class="block text-xs font-semibold text-slate-700 mb-1">Or Pick From List</label>
+              <select id="cmpQuickSelect" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected Item Header & Summary Stats -->
+        <div id="cmpSummarySection" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span id="cmpSelectedCode" class="inline-block font-mono text-xs font-semibold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-200">—</span>
+              <h2 id="cmpSelectedName" class="text-lg font-bold text-slate-900 mt-1">Select an item to compare</h2>
+            </div>
+            <span id="cmpMarketCount" class="text-xs font-medium text-slate-500">Found in 0 markets</span>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs text-slate-500 font-medium">Lowest Latest Price</div>
+              <div id="cmpStatMin" class="text-xl font-bold text-emerald-600 mt-1">—</div>
+              <div id="cmpStatMinMarket" class="text-xs text-slate-500 truncate mt-0.5">—</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs text-slate-500 font-medium">Highest Latest Price</div>
+              <div id="cmpStatMax" class="text-xl font-bold text-rose-600 mt-1">—</div>
+              <div id="cmpStatMaxMarket" class="text-xs text-slate-500 truncate mt-0.5">—</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs text-slate-500 font-medium">Median Latest Price</div>
+              <div id="cmpStatMedian" class="text-xl font-bold text-indigo-600 mt-1">—</div>
+              <div id="cmpStatSpread" class="text-xs text-slate-500 mt-0.5">Spread: —</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs text-slate-500 font-medium">Markets Unchanged</div>
+              <div id="cmpStatUnchangedPct" class="text-xl font-bold text-amber-600 mt-1">—</div>
+              <div id="cmpStatUnchangedDetail" class="text-xs text-slate-500 mt-0.5">in latest 2 months</div>
+            </div>
+          </div>
+
+          <!-- Comparison Table -->
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead id="cmpTableHead" class="bg-slate-50"></thead>
+              <tbody id="cmpTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white py-3.5 px-4 text-center text-xs text-slate-500 mt-auto">
+    CPI Price Stability &amp; Change Tracker &bull; Connects directly to Google Apps Script Web App JSON API
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- SETTINGS / CONNECT MODAL                                  -->
+  <!-- ========================================================= -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Connect Google Apps Script Backend</h2>
+        <button id="btnCloseSettings" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label for="inputApiUrl" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Apps Script Web App URL
+          </label>
+          <input id="inputApiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+          <p class="text-xs text-slate-500 mt-1.5">
+            Paste the deployed Web App URL from your <strong>CPI Master Registry</strong> Apps Script. Must be deployed with access set to <em>Anyone</em>.
+          </p>
+        </div>
+
+        <!-- Test Result Area -->
+        <div id="testConnectionResult" class="hidden rounded-lg p-3 text-xs"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center gap-2">
+            <button id="btnClearCache" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 transition">
+              Clear Cache
+            </button>
+            <button id="btnSwitchDemo" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-amber-700 hover:bg-amber-50 border border-amber-200 transition">
+              Use Demo Data
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnTestUrl" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+              Test Connection
+            </button>
+            <button id="btnSaveUrl" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
+              Save &amp; Load
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- LIVE SYNC CONFIRMATION MODAL                              -->
+  <!-- ========================================================= -->
+  <div id="syncModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </div>
+        <h2 class="text-base font-bold text-slate-900">Sync All Spreadsheets Live?</h2>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-sm text-slate-600 leading-relaxed">
+          This triggers <code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-mono">?action=sync</code> on your Google Apps Script backend to re-read every active spreadsheet and rebuild the cached snapshot.
+        </p>
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
+          <strong>Heads up:</strong> Reading all 11 spreadsheets live typically takes <strong>10–25 seconds</strong>. Please keep this tab open until it finishes.
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="btnCancelSync" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+            Cancel
+          </button>
+          <button id="btnConfirmSync" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
+            Start Live Sync
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION JAVASCRIPT                                    -->
+  <!-- ========================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // CONSTANTS & STORAGE KEYS
+      // ============================================================
+      const STORAGE_KEYS = {
+        API_URL: 'cpi_tracker_api_url_v1',
+        CACHED_PAYLOAD: 'cpi_tracker_cached_payload_v1',
+      };
+
+      // ============================================================
+      // BUILT-IN DEMO DATASET (3 Offices, 6 Markets, 3 Months)
+      // ============================================================
+      function createDemoPayload() {
+        const months = ['Sep 26', 'Oct 26', 'Nov 26'];
+        return {
+          ok: true,
+          generatedAt: new Date().toISOString(),
+          meta: { totalOffices: 3, totalMarkets: 6, totalItems: 96 },
+          offices: [
+            {
+              spreadsheetId: 'DEMO_SRO_ANANTHAPUR_R',
+              spreadsheetTitle: 'SRO ANANTHAPUR CPI(R)',
+              officeName: 'SRO Ananthapur',
+              sector: 'Rural',
+              markets: [
+                {
+                  name: 'TALAPULA',
+                  months,
+                  items: [
+                    ['6.1.01.3.1.01.0', 'air conditioner', [48000, 48000, 48000]],
+                    ['6.1.01.3.1.15.0', 'air cooler', [13500, 13500, 13500]],
+                    ['6.1.02.2.1.01.1', 'allopathic 1 - pain relief', [2, 2, 2]],
+                    ['6.1.02.2.1.01.2', 'allopathic 2 - cough syrup', [113, 113, 113]],
+                    ['6.1.01.1.1.02.0', 'almirah, dressing table', [4500, 4500, 4500]],
+                    ['1.1.06.2.1.05.2', 'almond', [980, 980, 980]],
+                    ['1.1.06.1.1.02.1', 'apple', [240, 220, 170]],
+                    ['1.1.08.1.1.01.0', 'arhar, tur', [115, 120, 140]],
+                    ['6.1.06.2.1.04.1', 'artificial jewellery', [300, 300, 300]],
+                    ['6.1.03.3.2.10.1', 'auto rickshaw fare', [50, 50, 50]],
+                    ['1.1.04.2.1.01.0', 'baby food', [260, 260, 260]],
+                    ['6.1.06.1.1.20.1', 'back-pack', [500, 500, 500]],
+                    ['6.1.04.1.1.12.1', 'badminton racket', [100, 100, 150]],
+                    ['1.1.01.2.1.03.3', 'bajra & its products', [38, 38, 42]],
+                    ['1.1.06.1.1.01.1', 'banana', [65, 60, 30]],
+                    ['1.1.07.3.1.12.b', 'beetroot', [60, 70, 40]],
+                    ['1.1.08.2.1.01.1', 'besan', [90, 90, 90]],
+                    ['6.1.01.2.1.01.1', 'bed sheet, bed cover', [450, 450, null]],
+                  ],
+                },
+                {
+                  name: 'HEMAVATHI',
+                  months,
+                  items: [
+                    ['6.1.01.3.1.01.0', 'air conditioner', [47500, 47500, 47500]],
+                    ['6.1.01.3.1.15.0', 'air cooler', [13200, 13200, 13200]],
+                    ['6.1.01.1.1.02.0', 'almirah, dressing table', [4600, 4600, 4600]],
+                    ['1.1.06.2.1.05.2', 'almond', [960, 960, 960]],
+                    ['1.1.06.1.1.02.1', 'apple', [210, 210, 210]],
+                    ['1.1.08.1.1.01.0', 'arhar, tur', [130, 130, 130]],
+                    ['6.1.03.3.2.10.1', 'auto rickshaw fare', [40, 40, 40]],
+                    ['1.1.04.2.1.01.0', 'baby food', [255, 255, 255]],
+                    ['6.1.06.1.1.20.1', 'back-pack', [480, 480, 480]],
+                    ['1.1.06.1.1.01.1', 'banana', [50, 50, 50]],
+                    ['1.1.07.3.1.12.b', 'beetroot', [55, 55, 50]],
+                    ['1.1.08.2.1.01.1', 'besan', [88, 88, 88]],
+                    ['6.1.01.2.1.01.1', 'bed sheet, bed cover', [420, 420, 420]],
+                    ['6.1.06.3.2.01.3', 'beautician charges', [900, 900, 900]],
+                    ['2.1.01.1.1.04.0', 'beer', [200, 200, 200]],
+                  ],
+                },
+                {
+                  name: 'KALUGODU',
+                  months,
+                  items: [
+                    ['6.1.01.3.1.01.0', 'air conditioner', [49000, 49000, 49000]],
+                    ['6.1.01.3.1.15.0', 'air cooler', [14000, 13800, 13800]],
+                    ['6.1.01.1.1.02.0', 'almirah, dressing table', [4400, 4500, 4500]],
+                    ['1.1.06.2.1.05.2', 'almond', [950, 990, 1020]],
+                    ['1.1.06.1.1.02.1', 'apple', [230, 200, 180]],
+                    ['1.1.08.1.1.01.0', 'arhar, tur', [118, 125, 135]],
+                    ['6.1.03.3.2.10.1', 'auto rickshaw fare', [50, 50, 60]],
+                    ['1.1.04.2.1.01.0', 'baby food', [260, 260, 265]],
+                    ['6.1.06.1.1.20.1', 'back-pack', [520, 520, 520]],
+                    ['1.1.06.1.1.01.1', 'banana', [60, 55, 40]],
+                    ['1.1.07.3.1.12.b', 'beetroot', [65, 60, 45]],
+                    ['1.1.08.2.1.01.1', 'besan', [92, 95, 95]],
+                    ['6.1.01.2.1.01.1', 'bed sheet, bed cover', [null, null, 460]],
+                    ['2.1.01.1.1.04.0', 'beer', [200, 200, 200]],
+                  ],
+                },
+              ],
+            },
+            {
+              spreadsheetId: 'DEMO_RO_KADAPA_R',
+              spreadsheetTitle: 'RO KADAPA CPI(R)',
+              officeName: 'RO Kadapa',
+              sector: 'Rural',
+              markets: [
+                {
+                  name: 'BADVEL',
+                  months,
+                  items: [
+                    ['6.1.01.3.1.01.0', 'air conditioner', [46500, 46500, 46500]],
+                    ['6.1.01.3.1.15.0', 'air cooler', [12900, 12900, 12900]],
+                    ['6.1.01.1.1.02.0', 'almirah, dressing table', [4700, 4700, 4700]],
+                    ['1.1.06.2.1.05.2', 'almond', [920, 940, 940]],
+                    ['1.1.06.1.1.02.1', 'apple', [210, 190, 165]],
+                    ['1.1.08.1.1.01.0', 'arhar, tur', [122, 128, 138]],
+                    ['6.1.03.3.2.10.1', 'auto rickshaw fare', [45, 45, 45]],
+                    ['1.1.04.2.1.01.0', 'baby food', [260, 260, 260]],
+                    ['6.1.06.1.1.20.1', 'back-pack', [490, 490, 490]],
+                    ['1.1.06.1.1.01.1', 'banana', [55, 50, 35]],
+                    ['1.1.07.3.1.12.b', 'beetroot', [50, 60, 45]],
+                    ['1.1.08.2.1.01.1', 'besan', [85, 90, 90]],
+                    ['6.1.06.3.2.01.3', 'beautician charges', [800, 800, 800]],
+                    ['2.1.01.1.1.04.0', 'beer', [210, 210, 210]],
+                    ['6.1.04.1.1.12.1', 'badminton racket', [120, 120, 120]],
+                  ],
+                },
+                {
+                  name: 'PULIVENDULA',
+                  months,
+                  items: [
+                    ['6.1.01.3.1.01.0', 'air conditioner', [47000, 47000, 47000]],
+                    ['6.1.01.3.1.15.0', 'air cooler', [13000, 13000, 13000]],
+                    ['6.1.01.1.1.02.0', 'almirah, dressing table', [4550, 4550, 4550]],
+                    ['1.1.06.2.1.05.2', 'almond', [970, 970, 970]],
+                    ['1.1.06.1.1.02.1', 'apple', [220, 220, 220]],
+                    ['1.1.08.1.1.01.0', 'arhar, tur', [125, 125, 130]],
+                    ['6.1.03.3.2.10.1', 'auto rickshaw fare', [50, 50, 50]],
+                    ['1.1.04.2.1.01.0', 'baby food', [260, 260, 260]],
+                    ['6.1.06.1.1.20.1', 'back-pack', [510, 510, 510]],
+                    ['1.1.06.1.1.01.1', 'banana', [60, 60, 60]],
+                    ['1.1.07.3.1.12.b', 'beetroot', [60, 60, 60]],
+                    ['1.1.08.2.1.01.1', 'besan', [90, 90, 90]],
+                    ['6.1.01.2.1.01.1', 'bed sheet, bed cover', [440, null, null]],
+                    ['2.1.01.1.1.04.0', 'beer', [200, 200, 200]],
+                  ],
+                },
+              ],
+            },
+            {
+              spreadsheetId: 'DEMO_SRO_KURNOOL_U',
+              spreadsheetTitle: 'SRO KURNOOL CPI(U)',
+              officeName: 'SRO Kurnool',
+              sector: 'Urban',
+              markets: [
+                {
+                  name: 'KURNOOL TOWN',
+                  months,
+                  items: [
+                    ['6.1.01.3.1.01.0', 'air conditioner', [51000, 50500, 49500]],
+                    ['6.1.01.3.1.15.0', 'air cooler', [14500, 14500, 14200]],
+                    ['6.1.02.2.1.01.1', 'allopathic 1 - pain relief', [2.5, 2.5, 2.5]],
+                    ['6.1.02.2.1.01.2', 'allopathic 2 - cough syrup', [118, 118, 120]],
+                    ['6.1.01.1.1.02.0', 'almirah, dressing table', [5200, 5200, 5400]],
+                    ['1.1.06.2.1.05.2', 'almond', [1050, 1020, 990]],
+                    ['1.1.06.1.1.02.1', 'apple', [260, 230, 190]],
+                    ['1.1.08.1.1.01.0', 'arhar, tur', [128, 134, 148]],
+                    ['6.1.06.2.1.04.1', 'artificial jewellery', [350, 350, 350]],
+                    ['6.1.03.3.2.10.1', 'auto rickshaw fare', [60, 60, 60]],
+                    ['1.1.04.2.1.01.0', 'baby food', [265, 265, 270]],
+                    ['6.1.06.1.1.20.1', 'back-pack', [650, 650, 650]],
+                    ['6.1.04.1.1.12.1', 'badminton racket', [150, 150, 180]],
+                    ['1.1.01.2.1.03.3', 'bajra & its products', [42, 44, 46]],
+                    ['1.1.06.1.1.01.1', 'banana', [70, 65, 45]],
+                    ['1.1.07.3.1.12.b', 'beetroot', [75, 80, 50]],
+                    ['1.1.08.2.1.01.1', 'besan', [98, 100, 102]],
+                    ['6.1.01.2.1.01.1', 'bed sheet, bed cover', [550, 550, 550]],
+                    ['6.1.06.3.2.01.3', 'beautician charges', [1200, 1200, 1200]],
+                    ['2.1.01.1.1.04.0', 'beer', [220, 220, 220]],
+                  ],
+                },
+              ],
+            },
+          ],
+          errors: [],
+        };
+      }
+
+      // ============================================================
+      // APPLICATION STATE
+      // ============================================================
+      const state = {
+        apiUrl: '',
+        source: 'demo', // 'demo' | 'cached' | 'live'
+        payload: null,
+        activeTab: 'overview',
+        isLoading: false,
+
+        // Derived structures
+        allMonths: [],
+        officesList: [],
+        sectorsList: [],
+        marketsByOffice: new Map(), // officeName -> Set(marketName)
+        allMarketsList: [],
+        flatRows: [],
+        marketStats: [],
+        uniqueItems: [], // [{ code, name, count }]
+
+        // Tab 1: Overview state
+        overview: {
+          office: '',
+          sector: '',
+          sortKey: 'unchangedPct',
+          sortDir: 'desc',
+        },
+
+        // Tab 2: Explorer state
+        explorer: {
+          office: '',
+          sector: '',
+          market: '',
+          status: '',
+          minStreak: 0,
+          monthMode: 'latest', // 'latest' | 'custom'
+          monthA: '',
+          monthB: '',
+          search: '',
+          page: 1,
+          pageSize: 100,
+          filteredRows: [],
+        },
+
+        // Tab 3: Cross-Market Compare state
+        compare: {
+          selectedCode: '',
+        },
+      };
+
+      // ============================================================
+      // HELPER FUNCTIONS: PARSING, FORMATTING, CALCULATIONS
+      // ============================================================
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatNumber(n) {
+        if (n === null || n === undefined || Number.isNaN(n)) return '—';
+        return Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      }
+
+      function formatPrice(p) {
+        if (p === null || p === undefined || Number.isNaN(p)) return '—';
+        return '₹' + Number(p).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      }
+
+      function formatTimestamp(iso) {
+        if (!iso) return '—';
+        try {
+          const d = new Date(iso);
+          if (isNaN(d.getTime())) return String(iso);
+          return d.toLocaleString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+        } catch {
+          return String(iso);
+        }
+      }
+
+      /**
+       * Parse month string like "Oct 26", "Nov 2026" for chronological sorting.
+       * Falls back to original encounter order if unparseable.
+       */
+      function parseMonthOrder(label) {
+        const monthsMap = {
+          jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+          jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+        };
+        const m = String(label || '').trim().match(/^([A-Za-z]{3,})\s*[-/]?\s*(\d{2,4})$/);
+        if (!m) return null;
+        const monIdx = monthsMap[m[1].slice(0, 3).toLowerCase()];
+        if (monIdx === undefined) return null;
+        let yr = parseInt(m[2], 10);
+        if (yr < 100) yr += 2000;
+        return yr * 12 + monIdx;
+      }
+
+      /**
+       * Calculates consecutive unchanged streak ending at the latest month.
+       * - If latest month price is null/undefined -> streak = 0
+       * - Otherwise counts how many consecutive trailing months match that exact numeric price.
+       *   e.g. [48000, 48000, 48000] -> 3
+       *   e.g. [200, 220, 220] -> 2
+       *   e.g. [220, 170] -> 1 (changed in latest month)
+       */
+      function calculateStreak(prices) {
+        if (!Array.isArray(prices) || prices.length === 0) return 0;
+        const latest = prices[prices.length - 1];
+        if (latest === null || latest === undefined || Number.isNaN(latest)) return 0;
+
+        let streak = 1;
+        for (let i = prices.length - 2; i >= 0; i--) {
+          if (prices[i] === latest) {
+            streak++;
+          } else {
+            break;
+          }
+        }
+        return streak;
+      }
+
+      /**
+       * Classifies status between prev (Month A) and curr (Month B).
+       * NEVER counts null === null as Unchanged!
+       */
+      function classifyComparison(prev, curr) {
+        if (prev === null || prev === undefined || curr === null || curr === undefined) {
+          return { status: 'Missing', diff: null, pct: null };
+        }
+        if (curr === prev) {
+          return { status: 'Unchanged', diff: 0, pct: 0 };
+        }
+        const diff = curr - prev;
+        const pct = prev !== 0 ? (diff / prev) * 100 : null;
+        return {
+          status: curr > prev ? 'Increased' : 'Decreased',
+          diff,
+          pct,
+        };
+      }
+
+      /**
+       * Builds clean URL with query param (avoids breaking URLs that already have '?').
+       */
+      function buildActionUrl(baseUrl, action) {
+        const trimmed = String(baseUrl || '').trim();
+        const sep = trimmed.includes('?') ? '&' : '?';
+        return `${trimmed}${sep}action=${encodeURIComponent(action)}`;
+      }
+
+      // ============================================================
+      // TOAST NOTIFICATIONS
+      // ============================================================
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const colors = {
+          info: 'bg-slate-900 text-white border-slate-700',
+          success: 'bg-emerald-700 text-white border-emerald-600',
+          warning: 'bg-amber-600 text-white border-amber-500',
+          error: 'bg-rose-700 text-white border-rose-600',
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium shadow-lg transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 4200);
+      }
+
+      // ============================================================
+      // DATA INGESTION & PRE-COMPUTATION
+      // ============================================================
+      function processPayload(payload, source) {
+        state.payload = payload;
+        state.source = source;
+
+        const offices = Array.isArray(payload.offices) ? payload.offices : [];
+        const monthSet = new Map(); // label -> encounterIndex
+        const officeSet = new Set();
+        const sectorSet = new Set();
+        const marketsByOffice = new Map();
+        const allMarketsSet = new Set();
+        const uniqueItemsMap = new Map(); // code -> { code, name, count }
+
+        const flatRows = [];
+        const marketStats = [];
+
+        let encounterCounter = 0;
+
+        offices.forEach((office) => {
+          const officeName = office.officeName || office.spreadsheetTitle || 'Unknown Office';
+          const sector = office.sector || 'Unspecified';
+          officeSet.add(officeName);
+          sectorSet.add(sector);
+          if (!marketsByOffice.has(officeName)) {
+            marketsByOffice.set(officeName, new Set());
+          }
+
+          const markets = Array.isArray(office.markets) ? office.markets : [];
+          markets.forEach((market) => {
+            const marketName = market.name || 'Unnamed Market';
+            marketsByOffice.get(officeName).add(marketName);
+            allMarketsSet.add(marketName);
+
+            const months = Array.isArray(market.months) ? market.months : [];
+            months.forEach((m) => {
+              if (!monthSet.has(m)) {
+                monthSet.set(m, encounterCounter++);
+              }
+            });
+
+            // Map month label -> column index for fast custom lookup
+            const monthIndexMap = {};
+            months.forEach((m, idx) => {
+              monthIndexMap[m] = idx;
+            });
+
+            const mLen = months.length;
+            const latestPrevMonth = mLen >= 2 ? months[mLen - 2] : null;
+            const latestCurrMonth = mLen >= 1 ? months[mLen - 1] : null;
+
+            let mUnchanged = 0;
+            let mIncreased = 0;
+            let mDecreased = 0;
+            let mMissing = 0;
+            let mHighStreak = 0;
+
+            const items = Array.isArray(market.items) ? market.items : [];
+            items.forEach((tuple) => {
+              const code = String(tuple[0] ?? '').trim();
+              const name = String(tuple[1] ?? '').trim();
+              const prices = Array.isArray(tuple[2]) ? tuple[2] : [];
+
+              const prevPrice = mLen >= 2 ? prices[mLen - 2] : null;
+              const currPrice = mLen >= 1 ? prices[mLen - 1] : null;
+              const cmp = classifyComparison(prevPrice, currPrice);
+              const streak = calculateStreak(prices);
+
+              if (cmp.status === 'Unchanged') mUnchanged++;
+              else if (cmp.status === 'Increased') mIncreased++;
+              else if (cmp.status === 'Decreased') mDecreased++;
+              else mMissing++;
+
+              // High streak: 3+ months if 3+ months exist, else 2+ months
+              const highThreshold = mLen >= 3 ? 3 : 2;
+              if (streak >= highThreshold) mHighStreak++;
+
+              // Track unique items for Tab 3
+              if (code) {
+                const existing = uniqueItemsMap.get(code);
+                if (existing) {
+                  existing.count++;
+                  if (!existing.name && name) existing.name = name;
+                } else {
+                  uniqueItemsMap.set(code, { code, name, count: 1 });
+                }
+              }
+
+              flatRows.push({
+                officeName,
+                sector,
+                marketName,
+                code,
+                name,
+                searchKey: (code + ' ' + name).toLowerCase(),
+                months,
+                monthIndexMap,
+                prices,
+                streak,
+                latestPrevMonth,
+                latestCurrMonth,
+                latestPrevPrice: prevPrice,
+                latestCurrPrice: currPrice,
+                latestStatus: cmp.status,
+                latestDiff: cmp.diff,
+                latestPct: cmp.pct,
+              });
+            });
+
+            const total = items.length;
+            const validCompared = total - mMissing;
+            const unchangedPct = validCompared > 0 ? (mUnchanged / validCompared) * 100 : 0;
+
+            marketStats.push({
+              officeName,
+              sector,
+              marketName,
+              monthsCompared:
+                latestPrevMonth && latestCurrMonth
+                  ? `${latestPrevMonth} → ${latestCurrMonth}`
+                  : latestCurrMonth || '—',
+              totalItems: total,
+              unchanged: mUnchanged,
+              increased: mIncreased,
+              decreased: mDecreased,
+              missing: mMissing,
+              unchangedPct,
+              highStreak: mHighStreak,
+            });
+          });
+        });
+
+        // Sort allMonths chronologically if parseable, else encounter order
+        const allMonths = Array.from(monthSet.keys()).sort((a, b) => {
+          const pa = parseMonthOrder(a);
+          const pb = parseMonthOrder(b);
+          if (pa !== null && pb !== null) return pa - pb;
+          return monthSet.get(a) - monthSet.get(b);
+        });
+
+        state.allMonths = allMonths;
+        state.officesList = Array.from(officeSet).sort();
+        state.sectorsList = Array.from(sectorSet).sort();
+        state.marketsByOffice = marketsByOffice;
+        state.allMarketsList = Array.from(allMarketsSet).sort();
+        state.flatRows = flatRows;
+        state.marketStats = marketStats;
+        state.uniqueItems = Array.from(uniqueItemsMap.values()).sort((a, b) =>
+          a.name.localeCompare(b.name)
+        );
+
+        // Set default custom months to latest 2 global months
+        if (allMonths.length >= 2) {
+          state.explorer.monthA = allMonths[allMonths.length - 2];
+          state.explorer.monthB = allMonths[allMonths.length - 1];
+        } else if (allMonths.length === 1) {
+          state.explorer.monthA = allMonths[0];
+          state.explorer.monthB = allMonths[0];
+        }
+
+        // Default selected item in Tab 3 (pick 'apple' if present, else first item)
+        if (!state.compare.selectedCode || !uniqueItemsMap.has(state.compare.selectedCode)) {
+          const apple = state.uniqueItems.find((i) => i.name.toLowerCase() === 'apple');
+          state.compare.selectedCode = apple
+            ? apple.code
+            : state.uniqueItems[0]?.code || '';
+        }
+
+        populateFilterDropdowns();
+        renderHeaderAndBanners();
+        renderGlobalKPIs();
+        renderOverviewTable();
+        applyExplorerFilters();
+        renderCompareTab();
+      }
+
+      // ============================================================
+      // HEADER, BANNERS & GLOBAL KPIS
+      // ============================================================
+      function renderHeaderAndBanners() {
+        const badge = document.getElementById('sourceBadge');
+        const demoBanner = document.getElementById('demoBanner');
+        const lastSynced = document.getElementById('lastSyncedText');
+        const endpointHint = document.getElementById('activeEndpointHint');
+
+        lastSynced.textContent = formatTimestamp(state.payload?.generatedAt);
+
+        if (state.source === 'demo') {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Demo Mode';
+          demoBanner.classList.remove('hidden');
+          endpointHint.textContent = '';
+        } else if (state.source === 'cached') {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 border border-sky-200';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>Cached Snapshot';
+          demoBanner.classList.add('hidden');
+          endpointHint.textContent = 'Connected to Apps Script';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live Synced';
+          demoBanner.classList.add('hidden');
+          endpointHint.textContent = 'Connected to Apps Script';
+        }
+
+        // Sync Errors Banner
+        const errors = Array.isArray(state.payload?.errors) ? state.payload.errors : [];
+        const errorBanner = document.getElementById('errorBanner');
+        const errorList = document.getElementById('errorList');
+        if (errors.length > 0) {
+          errorList.innerHTML = errors
+            .map(
+              (err) =>
+                `<li><strong>${escapeHtml(err.officeName || err.spreadsheetId || 'Unknown')}${
+                  err.sector ? ` (${escapeHtml(err.sector)})` : ''
+                }:</strong> ${escapeHtml(err.error || 'Sync failed')}</li>`
+            )
+            .join('');
+          errorBanner.classList.remove('hidden');
+        } else {
+          errorBanner.classList.add('hidden');
+        }
+      }
+
+      function renderGlobalKPIs() {
+        const totalOffices = state.officesList.length;
+        const totalMarkets = state.marketStats.length;
+        const totalItems = state.flatRows.length;
+        const uniqueCodes = state.uniqueItems.length;
+
+        let unchanged = 0;
+        let increased = 0;
+        let decreased = 0;
+        let missing = 0;
+        let highStreak = 0;
+
+        const maxMonths = state.allMonths.length;
+        const highThreshold = maxMonths >= 3 ? 3 : 2;
+
+        state.flatRows.forEach((r) => {
+          if (r.latestStatus === 'Unchanged') unchanged++;
+          else if (r.latestStatus === 'Increased') increased++;
+          else if (r.latestStatus === 'Decreased') decreased++;
+          else missing++;
+
+          if (r.streak >= highThreshold) highStreak++;
+        });
+
+        const validCompared = totalItems - missing;
+        const unchangedRate = validCompared > 0 ? (unchanged / validCompared) * 100 : 0;
+
+        document.getElementById('kpiOffices').textContent = formatNumber(totalOffices);
+        document.getElementById('kpiMarkets').textContent = formatNumber(totalMarkets);
+        document.getElementById('kpiTotalItems').textContent = formatNumber(totalItems);
+        document.getElementById('kpiUniqueCodes').textContent = formatNumber(uniqueCodes);
+        document.getElementById('kpiUnchangedRate').textContent = unchangedRate.toFixed(1) + '%';
+        document.getElementById('kpiUnchangedCount').textContent = formatNumber(unchanged);
+        document.getElementById('kpiHighStreak').textContent = formatNumber(highStreak);
+        document.getElementById('kpiHighStreakLabel').textContent =
+          `${highThreshold}+ consecutive mos flat`;
+        document.getElementById('kpiIncreased').textContent = formatNumber(increased);
+        document.getElementById('kpiDecreased').textContent = formatNumber(decreased);
+        document.getElementById('kpiMissing').textContent = formatNumber(missing);
+      }
+
+      // ============================================================
+      // DROPDOWN POPULATION
+      // ============================================================
+      function populateFilterDropdowns() {
+        const officeOptions =
+          '<option value="">All Offices</option>' +
+          state.officesList
+            .map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`)
+            .join('');
+
+        const sectorOptions =
+          '<option value="">All Sectors</option>' +
+          state.sectorsList
+            .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
+            .join('');
+
+        document.getElementById('ovOfficeFilter').innerHTML = officeOptions;
+        document.getElementById('ovSectorFilter').innerHTML = sectorOptions;
+        document.getElementById('exOfficeFilter').innerHTML = officeOptions;
+        document.getElementById('exSectorFilter').innerHTML = sectorOptions;
+
+        document.getElementById('ovOfficeFilter').value = state.overview.office;
+        document.getElementById('ovSectorFilter').value = state.overview.sector;
+        document.getElementById('exOfficeFilter').value = state.explorer.office;
+        document.getElementById('exSectorFilter').value = state.explorer.sector;
+
+        populateExplorerMarketsDropdown();
+
+        // Month pickers
+        const monthOpts = state.allMonths
+          .map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`)
+          .join('');
+        const selA = document.getElementById('exMonthA');
+        const selB = document.getElementById('exMonthB');
+        selA.innerHTML = monthOpts;
+        selB.innerHTML = monthOpts;
+        if (state.explorer.monthA) selA.value = state.explorer.monthA;
+        if (state.explorer.monthB) selB.value = state.explorer.monthB;
+
+        // Tab 3 Quick Select
+        const cmpQuick = document.getElementById('cmpQuickSelect');
+        cmpQuick.innerHTML = state.uniqueItems
+          .map(
+            (item) =>
+              `<option value="${escapeHtml(item.code)}">${escapeHtml(item.name)} (${escapeHtml(
+                item.code
+              )})</option>`
+          )
+          .join('');
+        cmpQuick.value = state.compare.selectedCode;
+      }
+
+      function populateExplorerMarketsDropdown() {
+        const selectedOffice = state.explorer.office;
+        const markets = selectedOffice && state.marketsByOffice.has(selectedOffice)
+          ? Array.from(state.marketsByOffice.get(selectedOffice)).sort()
+          : state.allMarketsList;
+
+        const sel = document.getElementById('exMarketFilter');
+        sel.innerHTML =
+          '<option value="">All Markets</option>' +
+          markets
+            .map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`)
+            .join('');
+
+        if (markets.includes(state.explorer.market)) {
+          sel.value = state.explorer.market;
+        } else {
+          state.explorer.market = '';
+          sel.value = '';
+        }
+      }
+
+      // ============================================================
+      // TAB 1: MARKET STAGNATION OVERVIEW
+      // ============================================================
+      function renderOverviewTable() {
+        const { office, sector, sortKey, sortDir } = state.overview;
+        let rows = state.marketStats.filter((m) => {
+          if (office && m.officeName !== office) return false;
+          if (sector && m.sector !== sector) return false;
+          return true;
+        });
+
+        rows.sort((a, b) => {
+          const va = a[sortKey];
+          const vb = b[sortKey];
+          let cmp = 0;
+          if (typeof va === 'number' && typeof vb === 'number') {
+            cmp = va - vb;
+          } else {
+            cmp = String(va).localeCompare(String(vb));
+          }
+          return sortDir === 'asc' ? cmp : -cmp;
+        });
+
+        const tbody = document.getElementById('overviewTableBody');
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="10" class="px-4 py-8 text-center text-slate-500">No markets match the selected filters.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows
+          .map((m) => {
+            // Color-coded bar: red >=80%, amber 60-79%, green <60%
+            let barColor = 'bg-emerald-500';
+            let textColor = 'text-emerald-700';
+            if (m.unchangedPct >= 80) {
+              barColor = 'bg-rose-500';
+              textColor = 'text-rose-700';
+            } else if (m.unchangedPct >= 60) {
+              barColor = 'bg-amber-500';
+              textColor = 'text-amber-700';
+            }
+
+            const pctWidth = Math.min(100, Math.max(0, m.unchangedPct)).toFixed(1);
+
+            return `
+              <tr data-jump-office="${escapeHtml(m.officeName)}" data-jump-market="${escapeHtml(m.marketName)}" class="hover:bg-indigo-50/60 cursor-pointer transition">
+                <td class="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">${escapeHtml(m.officeName)}</td>
+                <td class="px-3 py-3 whitespace-nowrap">
+                  <span class="inline-flex px-2 py-0.5 rounded-md text-xs font-medium ${
+                    m.sector.toLowerCase() === 'urban'
+                      ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                      : 'bg-slate-100 text-slate-700 border border-slate-200'
+                  }">${escapeHtml(m.sector)}</span>
+                </td>
+                <td class="px-4 py-3 font-semibold text-indigo-700 whitespace-nowrap">${escapeHtml(m.marketName)}</td>
+                <td class="px-3 py-3 text-slate-500 text-xs whitespace-nowrap">${escapeHtml(m.monthsCompared)}</td>
+                <td class="px-3 py-3 text-right font-medium text-slate-800">${formatNumber(m.totalItems)}</td>
+                <td class="px-3 py-3 text-right font-semibold text-slate-800">${formatNumber(m.unchanged)}</td>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-24 bg-slate-100 rounded-full h-2 overflow-hidden shrink-0">
+                      <div class="${barColor} h-2 rounded-full" style="width: ${pctWidth}%"></div>
+                    </div>
+                    <span class="font-bold text-xs ${textColor} w-12 text-right">${m.unchangedPct.toFixed(1)}%</span>
+                  </div>
+                </td>
+                <td class="px-3 py-3 text-right font-medium text-rose-600">${formatNumber(m.increased)}</td>
+                <td class="px-3 py-3 text-right font-medium text-emerald-600">${formatNumber(m.decreased)}</td>
+                <td class="px-3 py-3 text-right text-slate-500">${formatNumber(m.missing)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      // ============================================================
+      // TAB 2: PRICE EXPLORER & STREAKS
+      // ============================================================
+      function getRowComparisonForExplorer(row) {
+        if (state.explorer.monthMode === 'custom') {
+          const mA = state.explorer.monthA;
+          const mB = state.explorer.monthB;
+          const idxA = row.monthIndexMap[mA];
+          const idxB = row.monthIndexMap[mB];
+          const prev = idxA !== undefined ? row.prices[idxA] : null;
+          const curr = idxB !== undefined ? row.prices[idxB] : null;
+          const cmp = classifyComparison(prev, curr);
+          return {
+            monthA: mA,
+            monthB: mB,
+            prev,
+            curr,
+            status: cmp.status,
+            diff: cmp.diff,
+            pct: cmp.pct,
+          };
+        }
+        return {
+          monthA: row.latestPrevMonth || '—',
+          monthB: row.latestCurrMonth || '—',
+          prev: row.latestPrevPrice,
+          curr: row.latestCurrPrice,
+          status: row.latestStatus,
+          diff: row.latestDiff,
+          pct: row.latestPct,
+        };
+      }
+
+      function applyExplorerFilters() {
+        const f = state.explorer;
+        const query = f.search.trim().toLowerCase();
+        const minStreak = Number(f.minStreak) || 0;
+
+        const filtered = [];
+        for (let i = 0; i < state.flatRows.length; i++) {
+          const r = state.flatRows[i];
+          if (f.office && r.officeName !== f.office) continue;
+          if (f.sector && r.sector !== f.sector) continue;
+          if (f.market && r.marketName !== f.market) continue;
+          if (minStreak > 0 && r.streak < minStreak) continue;
+          if (query && !r.searchKey.includes(query)) continue;
+
+          const cmp = getRowComparisonForExplorer(r);
+          if (f.status && cmp.status !== f.status) continue;
+
+          filtered.push({ row: r, cmp });
+        }
+
+        state.explorer.filteredRows = filtered;
+        state.explorer.page = 1;
+        renderExplorerTable();
+      }
+
+      function renderStatusBadge(status) {
+        if (status === 'Unchanged') {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Unchanged</span>`;
+        }
+        if (status === 'Increased') {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Increased</span>`;
+        }
+        if (status === 'Decreased') {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Decreased</span>`;
+        }
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">Missing</span>`;
+      }
+
+      function renderStreakBadge(streak, totalMonths) {
+        if (streak === 0) {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500">No latest</span>`;
+        }
+        if (streak === 1) {
+          const label = totalMonths <= 1 ? '1 mo' : 'Changed';
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">${label}</span>`;
+        }
+        if (streak >= 3) {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">${streak} mos flat</span>`;
+        }
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">${streak} mos flat</span>`;
+      }
+
+      function renderHistoryPills(months, prices) {
+        const maxShow = 6;
+        const start = Math.max(0, months.length - maxShow);
+        const pills = [];
+        if (start > 0) {
+          pills.push(`<span class="text-[11px] text-slate-400">…</span>`);
+        }
+        for (let i = start; i < months.length; i++) {
+          const p = prices[i];
+          const label = p === null || p === undefined ? '—' : formatNumber(p);
+          const sameAsPrev = i > 0 && p !== null && prices[i - 1] !== null && p === prices[i - 1];
+          const pillCls =
+            p === null || p === undefined
+              ? 'bg-slate-100 text-slate-400'
+              : sameAsPrev
+              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+              : 'bg-slate-100 text-slate-700 border border-slate-200';
+          pills.push(
+            `<span title="${escapeHtml(months[i])}: ${escapeHtml(label)}" class="inline-block px-1.5 py-0.5 rounded text-[11px] font-mono ${pillCls}">${escapeHtml(label)}</span>`
+          );
+        }
+        return `<div class="flex flex-wrap items-center gap-1">${pills.join('')}</div>`;
+      }
+
+      function renderExplorerTable() {
+        const { filteredRows, page, pageSize, monthMode, monthA, monthB } = state.explorer;
+        const total = filteredRows.length;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const safePage = Math.min(Math.max(1, page), totalPages);
+        state.explorer.page = safePage;
+
+        const startIdx = (safePage - 1) * pageSize;
+        const endIdx = Math.min(startIdx + pageSize, total);
+        const slice = filteredRows.slice(startIdx, endIdx);
+
+        // Update column headers
+        document.getElementById('thMonthA').textContent =
+          monthMode === 'custom' ? monthA : 'Prev Month';
+        document.getElementById('thMonthB').textContent =
+          monthMode === 'custom' ? monthB : 'Curr Month';
+
+        document.getElementById('exMatchCount').textContent = `${formatNumber(total)} matching row${
+          total === 1 ? '' : 's'
+        }`;
+        document.getElementById('exPageInfo').textContent =
+          total === 0
+            ? 'Showing 0–0 of 0'
+            : `Showing ${formatNumber(startIdx + 1)}–${formatNumber(endIdx)} of ${formatNumber(total)}`;
+        document.getElementById('exPageIndicator').textContent = `Page ${safePage} / ${totalPages}`;
+        document.getElementById('btnPrevPage').disabled = safePage <= 1;
+        document.getElementById('btnNextPage').disabled = safePage >= totalPages;
+
+        const tbody = document.getElementById('explorerTableBody');
+        if (slice.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-10 text-center text-slate-500">No items match the current filters.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = slice
+          .map(({ row, cmp }) => {
+            let changeHtml = '<span class="text-slate-400">—</span>';
+            if (cmp.status === 'Unchanged') {
+              changeHtml = '<span class="text-slate-500 font-mono text-xs">0 (0.0%)</span>';
+            } else if (cmp.status === 'Increased') {
+              const pctStr = cmp.pct !== null ? ` (+${cmp.pct.toFixed(1)}%)` : '';
+              changeHtml = `<span class="text-rose-600 font-semibold font-mono text-xs">+${formatNumber(
+                cmp.diff
+              )}${pctStr}</span>`;
+            } else if (cmp.status === 'Decreased') {
+              const pctStr = cmp.pct !== null ? ` (${cmp.pct.toFixed(1)}%)` : '';
+              changeHtml = `<span class="text-emerald-600 font-semibold font-mono text-xs">${formatNumber(
+                cmp.diff
+              )}${pctStr}</span>`;
+            }
+
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="px-3 py-2.5 whitespace-nowrap">
+                  <div class="font-semibold text-slate-800 text-xs">${escapeHtml(row.marketName)}</div>
+                  <div class="text-[11px] text-slate-500">${escapeHtml(row.officeName)} &bull; ${escapeHtml(row.sector)}</div>
+                </td>
+                <td class="px-3 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">${escapeHtml(row.code)}</td>
+                <td class="px-3 py-2.5 font-medium text-slate-900 max-w-[220px] truncate" title="${escapeHtml(row.name)}">${escapeHtml(row.name)}</td>
+                <td class="px-3 py-2.5 text-right font-mono text-xs text-slate-700 whitespace-nowrap">
+                  <div>${formatPrice(cmp.prev)}</div>
+                  ${monthMode === 'latest' ? `<div class="text-[10px] text-slate-400">${escapeHtml(cmp.monthA)}</div>` : ''}
+                </td>
+                <td class="px-3 py-2.5 text-right font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
+                  <div>${formatPrice(cmp.curr)}</div>
+                  ${monthMode === 'latest' ? `<div class="text-[10px] text-slate-400">${escapeHtml(cmp.monthB)}</div>` : ''}
+                </td>
+                <td class="px-3 py-2.5 text-right whitespace-nowrap">${changeHtml}</td>
+                <td class="px-3 py-2.5 text-center whitespace-nowrap">${renderStatusBadge(cmp.status)}</td>
+                <td class="px-3 py-2.5 text-center whitespace-nowrap">${renderStreakBadge(row.streak, row.months.length)}</td>
+                <td class="px-3 py-2.5">${renderHistoryPills(row.months, row.prices)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      // ============================================================
+      // CSV EXPORT (ALL MATCHING FILTERED ROWS)
+      // ============================================================
+      function exportFilteredCsv() {
+        const rows = state.explorer.filteredRows;
+        if (!rows || rows.length === 0) {
+          showToast('No filtered rows to export.', 'warning');
+          return;
+        }
+
+        const csvCell = (val) => {
+          const str = String(val ?? '');
+          if (/[",\n\r]/.test(str)) {
+            return '"' + str.replace(/"/g, '""') + '"';
+          }
+          return str;
+        };
+
+        const headers = [
+          'Office',
+          'Sector',
+          'Market',
+          'Item Code',
+          'Item Name',
+          'Month A',
+          'Month A Price',
+          'Month B',
+          'Month B Price',
+          'Diff',
+          'Change %',
+          'Status',
+          'Unchanged Streak (Months)',
+        ];
+
+        const lines = [headers.map(csvCell).join(',')];
+        for (let i = 0; i < rows.length; i++) {
+          const { row, cmp } = rows[i];
+          lines.push(
+            [
+              row.officeName,
+              row.sector,
+              row.marketName,
+              row.code,
+              row.name,
+              cmp.monthA,
+              cmp.prev ?? '',
+              cmp.monthB,
+              cmp.curr ?? '',
+              cmp.diff ?? '',
+              cmp.pct !== null && cmp.pct !== undefined ? cmp.pct.toFixed(2) : '',
+              cmp.status,
+              row.streak,
+            ]
+              .map(csvCell)
+              .join(',')
+          );
+        }
+
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {
+          type: 'text/csv;charset=utf-8;',
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        link.href = url;
+        link.download = `cpi_price_explorer_${dateTag}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${formatNumber(rows.length)} rows to CSV.`, 'success');
+      }
+
+      // ============================================================
+      // TAB 3: CROSS-MARKET ITEM COMPARISON
+      // ============================================================
+      function renderCompareTab() {
+        const code = state.compare.selectedCode;
+        const itemMeta = state.uniqueItems.find((i) => i.code === code);
+
+        if (!itemMeta) {
+          document.getElementById('cmpSelectedCode').textContent = '—';
+          document.getElementById('cmpSelectedName').textContent = 'No item selected';
+          document.getElementById('cmpMarketCount').textContent = 'Found in 0 markets';
+          document.getElementById('cmpTableHead').innerHTML = '';
+          document.getElementById('cmpTableBody').innerHTML = '';
+          return;
+        }
+
+        const matches = state.flatRows.filter((r) => r.code === code);
+        document.getElementById('cmpSelectedCode').textContent = itemMeta.code;
+        document.getElementById('cmpSelectedName').textContent = itemMeta.name;
+        document.getElementById('cmpMarketCount').textContent = `Found in ${matches.length} market${
+          matches.length === 1 ? '' : 's'
+        }`;
+        document.getElementById('cmpQuickSelect').value = code;
+
+        // Compute latest price stats across all markets carrying this item
+        const latestPrices = [];
+        let unchangedCount = 0;
+        let comparedCount = 0;
+
+        matches.forEach((m) => {
+          if (m.latestCurrPrice !== null && m.latestCurrPrice !== undefined) {
+            latestPrices.push({ price: m.latestCurrPrice, market: `${m.marketName} (${m.officeName})` });
+          }
+          if (m.latestStatus !== 'Missing') {
+            comparedCount++;
+            if (m.latestStatus === 'Unchanged') unchangedCount++;
+          }
+        });
+
+        latestPrices.sort((a, b) => a.price - b.price);
+
+        let minPrice = null;
+        let maxPrice = null;
+        if (latestPrices.length > 0) {
+          const minObj = latestPrices[0];
+          const maxObj = latestPrices[latestPrices.length - 1];
+          minPrice = minObj.price;
+          maxPrice = maxObj.price;
+          const mid = Math.floor(latestPrices.length / 2);
+          const median =
+            latestPrices.length % 2 === 0
+              ? (latestPrices[mid - 1].price + latestPrices[mid].price) / 2
+              : latestPrices[mid].price;
+
+          document.getElementById('cmpStatMin').textContent = formatPrice(minPrice);
+          document.getElementById('cmpStatMinMarket').textContent = minObj.market;
+          document.getElementById('cmpStatMax').textContent = formatPrice(maxPrice);
+          document.getElementById('cmpStatMaxMarket').textContent = maxObj.market;
+          document.getElementById('cmpStatMedian').textContent = formatPrice(median);
+          document.getElementById('cmpStatSpread').textContent = `Spread: ${formatPrice(
+            maxPrice - minPrice
+          )}`;
+        } else {
+          document.getElementById('cmpStatMin').textContent = '—';
+          document.getElementById('cmpStatMinMarket').textContent = 'No latest prices';
+          document.getElementById('cmpStatMax').textContent = '—';
+          document.getElementById('cmpStatMaxMarket').textContent = '—';
+          document.getElementById('cmpStatMedian').textContent = '—';
+          document.getElementById('cmpStatSpread').textContent = 'Spread: —';
+        }
+
+        const unchPct = comparedCount > 0 ? (unchangedCount / comparedCount) * 100 : 0;
+        document.getElementById('cmpStatUnchangedPct').textContent = unchPct.toFixed(1) + '%';
+        document.getElementById('cmpStatUnchangedDetail').textContent = `${unchangedCount} of ${comparedCount} quoted markets`;
+
+        // Build dynamic month columns across all matching markets
+        const monthsToShow = state.allMonths;
+        const thead = document.getElementById('cmpTableHead');
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3 text-left font-semibold text-slate-600 whitespace-nowrap">Office</th>
+            <th class="px-3 py-3 text-left font-semibold text-slate-600 whitespace-nowrap">Sector</th>
+            <th class="px-4 py-3 text-left font-semibold text-slate-600 whitespace-nowrap">Market / Town</th>
+            ${monthsToShow
+              .map(
+                (m) =>
+                  `<th class="px-3 py-3 text-right font-semibold text-slate-600 whitespace-nowrap">${escapeHtml(
+                    m
+                  )}</th>`
+              )
+              .join('')}
+            <th class="px-3 py-3 text-center font-semibold text-slate-600 whitespace-nowrap">Latest Status</th>
+            <th class="px-3 py-3 text-center font-semibold text-slate-600 whitespace-nowrap">Streak</th>
+          </tr>
+        `;
+
+        const tbody = document.getElementById('cmpTableBody');
+        tbody.innerHTML = matches
+          .map((m) => {
+            const monthCells = monthsToShow
+              .map((mon, idx) => {
+                const colIdx = m.monthIndexMap[mon];
+                const val = colIdx !== undefined ? m.prices[colIdx] : null;
+                const isLatestCol = idx === monthsToShow.length - 1;
+                let highlightCls = 'text-slate-700';
+                if (isLatestCol && val !== null && minPrice !== null && maxPrice !== null && minPrice !== maxPrice) {
+                  if (val === minPrice) highlightCls = 'text-emerald-700 font-bold bg-emerald-50/70';
+                  else if (val === maxPrice) highlightCls = 'text-rose-700 font-bold bg-rose-50/70';
+                }
+                return `<td class="px-3 py-2.5 text-right font-mono text-xs whitespace-nowrap ${highlightCls}">${formatPrice(
+                  val
+                )}</td>`;
+              })
+              .join('');
+
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="px-4 py-2.5 font-medium text-slate-900 whitespace-nowrap">${escapeHtml(m.officeName)}</td>
+                <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(m.sector)}</td>
+                <td class="px-4 py-2.5 font-semibold text-indigo-700 whitespace-nowrap">${escapeHtml(m.marketName)}</td>
+                ${monthCells}
+                <td class="px-3 py-2.5 text-center whitespace-nowrap">${renderStatusBadge(m.latestStatus)}</td>
+                <td class="px-3 py-2.5 text-center whitespace-nowrap">${renderStreakBadge(m.streak, m.months.length)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      // ============================================================
+      // NETWORKING & LOCALSTORAGE CACHING
+      // ============================================================
+      function setLoadingState(loading, mode = 'refresh') {
+        state.isLoading = loading;
+        const btnRefresh = document.getElementById('btnRefreshSnapshot');
+        const btnSync = document.getElementById('btnSyncLive');
+        const iconRefresh = document.getElementById('iconRefresh');
+        const iconSync = document.getElementById('iconSync');
+        const btnSyncText = document.getElementById('btnSyncText');
+
+        btnRefresh.disabled = loading;
+        btnSync.disabled = loading;
+
+        if (loading && mode === 'refresh') {
+          iconRefresh.classList.add('animate-spin');
+        } else {
+          iconRefresh.classList.remove('animate-spin');
+        }
+
+        if (loading && mode === 'sync') {
+          iconSync.classList.add('animate-spin');
+          btnSyncText.textContent = 'Syncing All Sheets...';
+        } else {
+          iconSync.classList.remove('animate-spin');
+          btnSyncText.textContent = 'Sync All Sheets Live';
+        }
+      }
+
+      function savePayloadToCache(payload) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.CACHED_PAYLOAD, JSON.stringify(payload));
+        } catch (err) {
+          // Graceful fallback if localStorage quota is exceeded (e.g., 15,000+ rows)
+          console.warn('Could not cache payload in localStorage (quota exceeded):', err);
+        }
+      }
+
+      function loadPayloadFromCache() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.CACHED_PAYLOAD);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.ok && Array.isArray(parsed.offices)) {
+            return parsed;
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      }
+
+      async function fetchFromAppsScript(action = 'snapshot') {
+        const url = state.apiUrl;
+        if (!url) {
+          openSettingsModal();
+          showToast('Please enter your Google Apps Script Web App URL first.', 'warning');
+          return;
+        }
+
+        setLoadingState(true, action === 'sync' ? 'sync' : 'refresh');
+        try {
+          // Standard GET fetch without custom headers (avoids CORS preflight with Apps Script)
+          const response = await fetch(buildActionUrl(url, action));
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status} (${response.statusText})`);
+          }
+          const data = await response.json();
+          if (!data || data.ok === false) {
+            throw new Error(data?.error || 'Backend returned an error.');
+          }
+          savePayloadToCache(data);
+          processPayload(data, action === 'sync' ? 'live' : 'cached');
+          showToast(
+            action === 'sync'
+              ? `Live sync complete! Loaded ${data.offices?.length || 0} offices.`
+              : `Refreshed snapshot (${data.offices?.length || 0} offices).`,
+            'success'
+          );
+        } catch (err) {
+          console.error('Fetch failed:', err);
+          showToast(`Failed to load data: ${err.message}`, 'error');
+        } finally {
+          setLoadingState(false);
+        }
+      }
+
+      // ============================================================
+      // MODALS & TAB SWITCHING
+      // ============================================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.setAttribute('aria-selected', String(active));
+          if (active) {
+            btn.className =
+              'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-indigo-600 text-indigo-700 bg-white transition';
+          } else {
+            btn.className =
+              'tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 transition';
+          }
+        });
+
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+        });
+      }
+
+      function openSettingsModal() {
+        document.getElementById('inputApiUrl').value = state.apiUrl || '';
+        const testRes = document.getElementById('testConnectionResult');
+        testRes.classList.add('hidden');
+        document.getElementById('settingsModal').classList.remove('hidden');
+      }
+
+      function closeSettingsModal() {
+        document.getElementById('settingsModal').classList.add('hidden');
+      }
+
+      // ============================================================
+      // EVENT LISTENERS
+      // ============================================================
+      function bindEvents() {
+        // Tab navigation
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Header buttons
+        document.getElementById('btnOpenSettings').addEventListener('click', openSettingsModal);
+        document.getElementById('btnBannerConnect').addEventListener('click', openSettingsModal);
+        document.getElementById('btnCloseSettings').addEventListener('click', closeSettingsModal);
+
+        document.getElementById('btnRefreshSnapshot').addEventListener('click', () => {
+          if (!state.apiUrl) {
+            openSettingsModal();
+            showToast('Connect your Apps Script URL to refresh live data.', 'info');
+            return;
+          }
+          fetchFromAppsScript('snapshot');
+        });
+
+        document.getElementById('btnSyncLive').addEventListener('click', () => {
+          if (!state.apiUrl) {
+            openSettingsModal();
+            showToast('Connect your Apps Script URL before running a live sync.', 'info');
+            return;
+          }
+          document.getElementById('syncModal').classList.remove('hidden');
+        });
+
+        document.getElementById('btnCancelSync').addEventListener('click', () => {
+          document.getElementById('syncModal').classList.add('hidden');
+        });
+
+        document.getElementById('btnConfirmSync').addEventListener('click', () => {
+          document.getElementById('syncModal').classList.add('hidden');
+          fetchFromAppsScript('sync');
+        });
+
+        // Dismiss error banner
+        document.getElementById('btnDismissErrors').addEventListener('click', () => {
+          document.getElementById('errorBanner').classList.add('hidden');
+        });
+
+        // Settings modal actions
+        document.getElementById('btnTestUrl').addEventListener('click', async () => {
+          const rawUrl = document.getElementById('inputApiUrl').value.trim();
+          const resBox = document.getElementById('testConnectionResult');
+          if (!rawUrl) {
+            resBox.className = 'rounded-lg p-3 text-xs bg-amber-50 text-amber-800 border border-amber-200';
+            resBox.textContent = 'Please paste a valid Google Apps Script Web App URL.';
+            resBox.classList.remove('hidden');
+            return;
+          }
+
+          resBox.className = 'rounded-lg p-3 text-xs bg-slate-100 text-slate-700 border border-slate-200';
+          resBox.textContent = 'Testing connection...';
+          resBox.classList.remove('hidden');
+
+          try {
+            const resp = await fetch(buildActionUrl(rawUrl, 'registry'));
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            if (!data || data.ok === false) throw new Error(data?.error || 'Invalid JSON response');
+            const count = Array.isArray(data.offices) ? data.offices.length : 'unknown';
+            resBox.className = 'rounded-lg p-3 text-xs bg-emerald-50 text-emerald-800 border border-emerald-200';
+            resBox.textContent = `Connection successful! Found ${count} active office(s) in Registry.`;
+          } catch (err) {
+            resBox.className = 'rounded-lg p-3 text-xs bg-rose-50 text-rose-800 border border-rose-200';
+            resBox.textContent = `Connection failed: ${err.message}. Ensure Web App access is set to "Anyone".`;
+          }
+        });
+
+        document.getElementById('btnSaveUrl').addEventListener('click', () => {
+          const rawUrl = document.getElementById('inputApiUrl').value.trim();
+          if (!rawUrl) {
+            showToast('Please enter a URL or choose "Use Demo Data".', 'warning');
+            return;
+          }
+          state.apiUrl = rawUrl;
+          try {
+            localStorage.setItem(STORAGE_KEYS.API_URL, rawUrl);
+          } catch {}
+          closeSettingsModal();
+          fetchFromAppsScript('snapshot');
+        });
+
+        document.getElementById('btnClearCache').addEventListener('click', () => {
+          try {
+            localStorage.removeItem(STORAGE_KEYS.CACHED_PAYLOAD);
+          } catch {}
+          showToast('Local snapshot cache cleared.', 'info');
+        });
+
+        document.getElementById('btnSwitchDemo').addEventListener('click', () => {
+          state.apiUrl = '';
+          try {
+            localStorage.removeItem(STORAGE_KEYS.API_URL);
+            localStorage.removeItem(STORAGE_KEYS.CACHED_PAYLOAD);
+          } catch {}
+          closeSettingsModal();
+          processPayload(createDemoPayload(), 'demo');
+          showToast('Switched to built-in Demo Mode.', 'info');
+        });
+
+        // Close modals on backdrop click
+        document.getElementById('settingsModal').addEventListener('click', (e) => {
+          if (e.target.id === 'settingsModal') closeSettingsModal();
+        });
+        document.getElementById('syncModal').addEventListener('click', (e) => {
+          if (e.target.id === 'syncModal') document.getElementById('syncModal').classList.add('hidden');
+        });
+
+        // Tab 1 Overview filters & sorting
+        document.getElementById('ovOfficeFilter').addEventListener('change', (e) => {
+          state.overview.office = e.target.value;
+          renderOverviewTable();
+        });
+        document.getElementById('ovSectorFilter').addEventListener('change', (e) => {
+          state.overview.sector = e.target.value;
+          renderOverviewTable();
+        });
+        document.querySelectorAll('.ov-sort').forEach((th) => {
+          th.addEventListener('click', () => {
+            const key = th.dataset.ovSort;
+            if (state.overview.sortKey === key) {
+              state.overview.sortDir = state.overview.sortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+              state.overview.sortKey = key;
+              state.overview.sortDir = typeof state.marketStats[0]?.[key] === 'number' ? 'desc' : 'asc';
+            }
+            renderOverviewTable();
+          });
+        });
+
+        // Click market row in Overview -> Jump to Tab 2 pre-filtered
+        document.getElementById('overviewTableBody').addEventListener('click', (e) => {
+          const tr = e.target.closest('tr[data-jump-market]');
+          if (!tr) return;
+          state.explorer.office = tr.dataset.jumpOffice || '';
+          state.explorer.sector = '';
+          state.explorer.market = tr.dataset.jumpMarket || '';
+          state.explorer.status = '';
+          state.explorer.minStreak = 0;
+          state.explorer.search = '';
+
+          document.getElementById('exOfficeFilter').value = state.explorer.office;
+          document.getElementById('exSectorFilter').value = '';
+          populateExplorerMarketsDropdown();
+          document.getElementById('exMarketFilter').value = state.explorer.market;
+          document.getElementById('exStatusFilter').value = '';
+          document.getElementById('exStreakFilter').value = '0';
+          document.getElementById('exSearchInput').value = '';
+
+          applyExplorerFilters();
+          switchTab('explorer');
+        });
+
+        // Tab 2 Explorer filters
+        document.getElementById('exOfficeFilter').addEventListener('change', (e) => {
+          state.explorer.office = e.target.value;
+          populateExplorerMarketsDropdown();
+          applyExplorerFilters();
+        });
+        document.getElementById('exSectorFilter').addEventListener('change', (e) => {
+          state.explorer.sector = e.target.value;
+          applyExplorerFilters();
+        });
+        document.getElementById('exMarketFilter').addEventListener('change', (e) => {
+          state.explorer.market = e.target.value;
+          applyExplorerFilters();
+        });
+        document.getElementById('exStatusFilter').addEventListener('change', (e) => {
+          state.explorer.status = e.target.value;
+          applyExplorerFilters();
+        });
+        document.getElementById('exStreakFilter').addEventListener('change', (e) => {
+          state.explorer.minStreak = Number(e.target.value) || 0;
+          applyExplorerFilters();
+        });
+        document.getElementById('exMonthMode').addEventListener('change', (e) => {
+          state.explorer.monthMode = e.target.value;
+          document
+            .getElementById('customMonthPickers')
+            .classList.toggle('hidden', state.explorer.monthMode !== 'custom');
+          applyExplorerFilters();
+        });
+        document.getElementById('exMonthA').addEventListener('change', (e) => {
+          state.explorer.monthA = e.target.value;
+          applyExplorerFilters();
+        });
+        document.getElementById('exMonthB').addEventListener('change', (e) => {
+          state.explorer.monthB = e.target.value;
+          applyExplorerFilters();
+        });
+
+        // Debounced instant search for smooth 15,000+ row filtering
+        let searchTimer = null;
+        document.getElementById('exSearchInput').addEventListener('input', (e) => {
+          clearTimeout(searchTimer);
+          searchTimer = setTimeout(() => {
+            state.explorer.search = e.target.value;
+            applyExplorerFilters();
+          }, 120);
+        });
+
+        document.getElementById('btnResetExplorer').addEventListener('click', () => {
+          state.explorer.office = '';
+          state.explorer.sector = '';
+          state.explorer.market = '';
+          state.explorer.status = '';
+          state.explorer.minStreak = 0;
+          state.explorer.monthMode = 'latest';
+          state.explorer.search = '';
+
+          document.getElementById('exOfficeFilter').value = '';
+          document.getElementById('exSectorFilter').value = '';
+          populateExplorerMarketsDropdown();
+          document.getElementById('exStatusFilter').value = '';
+          document.getElementById('exStreakFilter').value = '0';
+          document.getElementById('exMonthMode').value = 'latest';
+          document.getElementById('customMonthPickers').classList.add('hidden');
+          document.getElementById('exSearchInput').value = '';
+
+          applyExplorerFilters();
+        });
+
+        document.getElementById('btnPrevPage').addEventListener('click', () => {
+          if (state.explorer.page > 1) {
+            state.explorer.page--;
+            renderExplorerTable();
+          }
+        });
+        document.getElementById('btnNextPage').addEventListener('click', () => {
+          state.explorer.page++;
+          renderExplorerTable();
+        });
+        document.getElementById('btnExportCsv').addEventListener('click', exportFilteredCsv);
+
+        // Tab 3 Compare searchable selector
+        const cmpSearchInput = document.getElementById('cmpItemSearch');
+        const cmpDropdown = document.getElementById('cmpItemDropdown');
+
+        function updateCmpDropdown(query) {
+          const q = query.trim().toLowerCase();
+          const matches = q
+            ? state.uniqueItems.filter(
+                (item) =>
+                  item.name.toLowerCase().includes(q) || item.code.toLowerCase().includes(q)
+              )
+            : state.uniqueItems;
+
+          const top = matches.slice(0, 40);
+          if (top.length === 0) {
+            cmpDropdown.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500">No items match "${escapeHtml(query)}".</div>`;
+          } else {
+            cmpDropdown.innerHTML = top
+              .map(
+                (item) => `
+                <button type="button" data-pick-code="${escapeHtml(item.code)}" class="w-full text-left px-3.5 py-2.5 hover:bg-indigo-50 flex items-center justify-between gap-2 transition">
+                  <div>
+                    <div class="text-sm font-medium text-slate-900">${escapeHtml(item.name)}</div>
+                    <div class="text-xs font-mono text-slate-500">${escapeHtml(item.code)}</div>
+                  </div>
+                  <span class="text-xs text-slate-400 shrink-0">${item.count} mkts</span>
+                </button>
+              `
+              )
+              .join('');
+          }
+          cmpDropdown.classList.remove('hidden');
+        }
+
+        cmpSearchInput.addEventListener('focus', () => updateCmpDropdown(cmpSearchInput.value));
+        cmpSearchInput.addEventListener('input', () => updateCmpDropdown(cmpSearchInput.value));
+
+        cmpDropdown.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-pick-code]');
+          if (!btn) return;
+          state.compare.selectedCode = btn.dataset.pickCode;
+          cmpSearchInput.value = '';
+          cmpDropdown.classList.add('hidden');
+          renderCompareTab();
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!cmpSearchInput.contains(e.target) && !cmpDropdown.contains(e.target)) {
+            cmpDropdown.classList.add('hidden');
+          }
+        });
+
+        document.getElementById('cmpQuickSelect').addEventListener('change', (e) => {
+          state.compare.selectedCode = e.target.value;
+          renderCompareTab();
+        });
+      }
+
+      // ============================================================
+      // INITIALIZATION
+      // ============================================================
+      function init() {
+        bindEvents();
+
+        try {
+          state.apiUrl = localStorage.getItem(STORAGE_KEYS.API_URL) || '';
+        } catch {
+          state.apiUrl = '';
+        }
+
+        if (state.apiUrl) {
+          const cached = loadPayloadFromCache();
+          if (cached) {
+            processPayload(cached, 'cached');
+          } else {
+            // Load demo momentarily while fetching live snapshot
+            processPayload(createDemoPayload(), 'demo');
+          }
+          // Fetch fresh snapshot in background
+          fetchFromAppsScript('snapshot');
+        } else {
+          processPayload(createDemoPayload(), 'demo');
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
